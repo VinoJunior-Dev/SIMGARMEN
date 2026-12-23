@@ -52,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<{ name: string; role: string } | null>(null);
 
   useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
     const supabase = createBrowserSupabase();
     let active = true;
     const loadIdentity = async (user: { id: string; email?: string } | null) => {
@@ -103,7 +104,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="flex-1 overflow-y-auto px-3 py-3">
           <div className="mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-slate-500">MENU UTAMA</div>
           {nav.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active = item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (
               <Link key={item.name} href={item.href} onClick={() => setOpen(false)} className={`mb-1 flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition ${active ? "bg-[#2875b9] text-white shadow-sm" : "text-slate-300 hover:bg-white/7 hover:text-white"}`}>

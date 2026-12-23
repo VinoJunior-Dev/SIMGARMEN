@@ -9,6 +9,8 @@ type Props = {
   status: string;
   items: Array<{ id: string; product: string; quantity: number; size: string | null; color: string | null; unit_price: number }>;
   products: Array<{ id: string; name: string }>;
+  canAdd: boolean;
+  canDelete: boolean;
 };
 
 function AddItemForm({ orderId, products }: Pick<Props, "orderId" | "products">) {
@@ -42,7 +44,7 @@ function DeleteItemForm({ orderId, id }: { orderId: string; id: string }) {
   );
 }
 
-export function SalesOrderItems({ orderId, status, items, products }: Props) {
+export function SalesOrderItems({ orderId, status, items, products, canAdd, canDelete }: Props) {
   const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
   return (
     <section className="mb-5 overflow-hidden rounded-xl border border-slate-200/80 bg-white">
@@ -50,11 +52,11 @@ export function SalesOrderItems({ orderId, status, items, products }: Props) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-400"><tr><th className="px-4 py-3">Produk</th><th className="px-4 py-3">Ukuran / Warna</th><th className="px-4 py-3">Jumlah</th><th className="px-4 py-3">Harga</th><th className="px-4 py-3">Subtotal</th><th className="px-4 py-3">Aksi</th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.product}</td><td className="px-4 py-3">{[item.size, item.color].filter(Boolean).join(" / ") || "-"}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.unit_price.toLocaleString("id-ID")}</td><td className="px-4 py-3">{(item.quantity * item.unit_price).toLocaleString("id-ID")}</td><td className="px-4 py-3">{status === "draft" && <DeleteItemForm orderId={orderId} id={item.id} />}</td></tr>)}</tbody>
+          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.product}</td><td className="px-4 py-3">{[item.size, item.color].filter(Boolean).join(" / ") || "-"}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.unit_price.toLocaleString("id-ID")}</td><td className="px-4 py-3">{(item.quantity * item.unit_price).toLocaleString("id-ID")}</td><td className="px-4 py-3">{status === "draft" && canDelete && <DeleteItemForm orderId={orderId} id={item.id} />}</td></tr>)}</tbody>
         </table>
       </div>
       {items.length === 0 && <div className="py-8 text-center text-xs text-slate-400">Belum ada item. Tambahkan produk untuk menyelesaikan pesanan.</div>}
-      {status === "draft" && <AddItemForm orderId={orderId} products={products} />}
+      {status === "draft" && canAdd && <AddItemForm orderId={orderId} products={products} />}
     </section>
   );
 }

@@ -2,7 +2,8 @@ import { AppShell } from "@/components/app-shell";
 import Link from "next/link";
 import { erpModules } from "@/lib/erp/module-registry";
 import { ErpRecordForm } from "@/components/erp-record-form";
-import { requireModuleAccess } from "@/lib/erp/access";
+import { canAccessModule, requireModuleAccess } from "@/lib/erp/access";
+import { getRelationOptions } from "@/lib/erp/relation-options";
 import { SalesOrderItems } from "@/components/sales-order-items";
 import { PurchaseOrderItems } from "@/components/purchase-order-items";
 import { ApprovalRequestForm } from "@/components/user-management-forms";
@@ -26,6 +27,9 @@ export default async function DetailPage({
     throw accessError;
   });
   const supabase = access.supabase;
+  const canUpdate = canAccessModule(access, module, "update");
+  const canDelete = canAccessModule(access, module, "delete");
+  const canReceive = canAccessModule(access, "movements", "create");
   let recordQuery = supabase.from(data.table).select("*").eq("id", id);
   if (data.hasDeletedAt !== false) recordQuery = recordQuery.is("deleted_at", null);
   const { data: record, error } = await recordQuery.single();
@@ -35,17 +39,11 @@ export default async function DetailPage({
   const relationOptions: Record<string, Array<{ id: string; label: string }>> = {};
   for (const field of data.fields) {
     if (field.relation) {
-      const { data: options, error: optionsError } = await supabase
-        .from(field.relation.table)
-        .select("*")
-        .is("deleted_at", null)
-        .order(field.relation.labelField)
-        .limit(200);
-      if (optionsError) throw optionsError;
-      relationOptions[field.name] = (options ?? []).map((option) => ({
-        id: String(option.id),
-        label: String(option[field.relation!.labelField] ?? option.id),
-      }));
+      relationOptions[field.name] = await getRelationOptions(
+        supabase,
+        field.relation.table,
+        field.relation.labelField,
+      );
     }
   }
 
@@ -83,14 +81,8 @@ export default async function DetailPage({
       unit_price: Number(item.unit_price),
     }));
 
-    const { data: productOptions, error: productOptionsError } = await supabase
-      .from("products")
-      .select("id,name")
-      .is("deleted_at", null)
-      .order("name")
-      .limit(200);
-    if (productOptionsError) throw new Error(`Gagal memuat pilihan produk: ${productOptionsError.message}`);
-    products = productOptions ?? [];
+    products = (await getRelationOptions(supabase, "products", "name"))
+      .map(({ id: productId, label }) => ({ id: productId, name: label }));
   }
   if (module === "procurement") {
     const { data: itemRecords, error: itemError } = await supabase
@@ -118,14 +110,8 @@ export default async function DetailPage({
       received_quantity: Number(item.received_quantity),
       unit_price: Number(item.unit_price),
     }));
-    const { data: materialOptions, error: materialOptionsError } = await supabase
-      .from("materials")
-      .select("id,name")
-      .is("deleted_at", null)
-      .order("name")
-      .limit(200);
-    if (materialOptionsError) throw new Error(`Gagal memuat pilihan bahan: ${materialOptionsError.message}`);
-    materials = materialOptions ?? [];
+    materials = (await getRelationOptions(supabase, "materials", "name"))
+      .map(({ id: materialId, label }) => ({ id: materialId, name: label }));
   }
   if (module === "payroll") {
     const { data: payment, error: paymentError } = await supabase
@@ -164,28 +150,39 @@ export default async function DetailPage({
       gross_weight: Number(item.gross_weight),
       notes: item.notes,
     }));
-    const { data: options, error: optionsError } = await supabase
-      .from("products")
-      .select("id,name")
-      .is("deleted_at", null)
-      .order("name")
-      .limit(200);
-    if (optionsError) throw new Error(`Gagal memuat pilihan produk: ${optionsError.message}`);
-    shippingProducts = options ?? [];
+    shippingProducts = (await getRelationOptions(supabase, "products", "name"))
+      .map(({ id: productId, label }) => ({ id: productId, name: label }));
   }
 
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl">
         <div className="mb-5"><h2 className="text-xl font-bold text-slate-900">Detail {data.title}</h2><p className="mt-1 text-xs text-slate-500">Ubah data {data.title.toLowerCase()}</p></div>
-        {module === "orders" && <SalesOrderItems orderId={id} status={String(row.status)} items={orderItems} products={products} />}
-        {module === "procurement" && <PurchaseOrderItems orderId={id} status={String(row.status)} items={purchaseItems} materials={materials} />}
-        {module === "shipping" && <ShipmentItems shipmentId={id} status={String(row.status)} items={shipmentItems} products={shippingProducts} />}
-        {["orders", "procurement", "payroll"].includes(module) && row.status === "draft" && <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><ApprovalRequestForm module={module} id={id} /></div>}
-        {module === "payroll" && row.status === "approved" && !payrollPayment && <section className="mb-5 rounded-xl border border-emerald-200 bg-white p-4"><h3 className="mb-3 text-sm font-bold text-slate-800">Pembayaran Payroll</h3><PayrollPaymentForm payrollRecordId={id} /></section>}
+        {module === "orders" && <SalesOrderItems orderId={id} status={String(row.status)} items={orderItems} products={products} canAdd={canUpdate} canDelete={canDelete} />}
+        {module === "procurement" && <PurchaseOrderItems orderId={id} status={String(row.status)} items={purchaseItems} materials={materials} canAdd={canUpdate} canDelete={canUpdate} canReceive={canReceive} />}
+        {module === "shipping" && <ShipmentItems shipmentId={id} status={String(row.status)} items={shipmentItems} products={shippingProducts} canUpdate={canUpdate} />}
+        {canUpdate && ["orders", "procurement", "payroll"].includes(module) && row.status === "draft" && <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><ApprovalRequestForm module={module} id={id} /></div>}
+        {canUpdate && module === "payroll" && row.status === "approved" && !payrollPayment && <section className="mb-5 rounded-xl border border-emerald-200 bg-white p-4"><h3 className="mb-3 text-sm font-bold text-slate-800">Pembayaran Payroll</h3><PayrollPaymentForm payrollRecordId={id} /></section>}
         {module === "payroll" && payrollPayment && <section className="mb-5 rounded-xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-sm font-bold text-slate-800">Bukti Pembayaran</h3><PayrollPaymentDetails payment={payrollPayment} /></section>}
         <div className="rounded-xl border border-slate-200/80 bg-white p-5">
-          <ErpRecordForm module={module} fields={data.fields} relations={relationOptions} mode="update" id={id} values={row} />
+          {canUpdate ? (
+            <ErpRecordForm module={module} fields={data.fields} relations={relationOptions} mode="update" id={id} values={row} />
+          ) : (
+            <dl className="grid gap-4 sm:grid-cols-2">
+              {data.fields.map((field) => {
+                const value = row[field.name];
+                const related = field.relation
+                  ? relationOptions[field.name]?.find((option) => option.id === String(value))?.label
+                  : undefined;
+                return (
+                  <div key={field.name}>
+                    <dt className="text-[11px] font-semibold text-slate-500">{field.label}</dt>
+                    <dd className="mt-1 break-words text-sm text-slate-800">{String(related ?? value ?? "-")}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
           <div className="flex items-end gap-2 md:col-span-2">
             <Link href={`/${module}`} className="grid h-10 place-items-center rounded-lg border border-slate-200 px-5 text-xs font-semibold text-slate-600">Kembali</Link>
           </div>

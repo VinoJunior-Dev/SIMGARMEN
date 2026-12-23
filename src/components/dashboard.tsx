@@ -3,17 +3,22 @@
 import Link from "next/link";
 import { Package, PackageCheck, ShoppingBag, Users } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { csvCell } from "@/lib/erp/csv";
 
 type DashboardProps = {
-  counts: { orders: number; inProduction: number; completed: number; employees: number };
+  counts: { orders: number | null; inProduction: number | null; completed: number | null; employees: number | null };
   productionData: Array<{ name: string; processed: number; completed: number }>;
   stockItems: Array<{ name: string; uom: string; quantity: number; minimum: number }>;
+  canReadProduction: boolean;
+  canReadInventory: boolean;
+  productionFailed: boolean;
+  inventoryFailed: boolean;
   errors: string[];
   configured: boolean;
   todayLabel: string;
 };
 
-export function Dashboard({ counts, productionData, stockItems, errors, configured, todayLabel }: DashboardProps) {
+export function Dashboard({ counts, productionData, stockItems, canReadProduction, canReadInventory, productionFailed, inventoryFailed, errors, configured, todayLabel }: DashboardProps) {
   const kpis = [
     { label: "Total Pesanan", value: counts.orders, icon: ShoppingBag, color: "bg-blue-50 text-blue-600" },
     { label: "Dalam Produksi", value: counts.inProduction, icon: Package, color: "bg-violet-50 text-violet-600" },
@@ -31,7 +36,7 @@ export function Dashboard({ counts, productionData, stockItems, errors, configur
       [],
       ["Bahan", "Stok", "Satuan", "Minimum"],
       ...stockItems.map((item) => [item.name, item.quantity, item.uom, item.minimum]),
-    ].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    ].map((row) => row.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -58,7 +63,8 @@ export function Dashboard({ counts, productionData, stockItems, errors, configur
           return (
             <div key={item.label} className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.03)]">
               <div className="flex items-start justify-between"><div className={`grid h-10 w-10 place-items-center rounded-lg ${item.color}`}><Icon size={19} /></div><span className="text-[11px] font-semibold text-slate-400">Aktual</span></div>
-              <div className="mt-4 text-[25px] font-bold text-slate-900">{item.value.toLocaleString("id-ID")}</div><div className="mt-1 text-xs text-slate-500">{item.label}</div>
+              <div className="mt-4 text-[25px] font-bold text-slate-900">{item.value === null ? "—" : item.value.toLocaleString("id-ID")}</div><div className="mt-1 text-xs text-slate-500">{item.label}</div>
+              {item.value === null && <div className="mt-1 text-[10px] text-slate-400">Tidak tersedia untuk akun ini</div>}
             </div>
           );
         })}
@@ -67,7 +73,11 @@ export function Dashboard({ counts, productionData, stockItems, errors, configur
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.7fr)]">
         <section className="rounded-xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-900">Aktivitas Produksi</h3><p className="mt-1 text-[11px] text-slate-400">Jumlah diproses dan selesai per hari</p></div><div className="flex gap-4 text-[10px] text-slate-500"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#2875b9]" />Diproses</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#93c5fd]" />Selesai</span></div></div>
-          {productionData.every((point) => point.processed === 0 && point.completed === 0) ? (
+          {!canReadProduction ? (
+            <div className="grid h-[260px] place-items-center text-xs text-slate-400">Anda tidak memiliki izin untuk melihat data produksi.</div>
+          ) : productionFailed ? (
+            <div className="grid h-[260px] place-items-center text-xs text-slate-400">Data produksi tidak dapat dimuat.</div>
+          ) : productionData.every((point) => point.processed === 0 && point.completed === 0) ? (
             <div className="grid h-[260px] place-items-center text-xs text-slate-400">Belum ada catatan tahapan produksi untuk periode ini.</div>
           ) : (
             <div className="mt-5 h-[260px]">
@@ -88,7 +98,11 @@ export function Dashboard({ counts, productionData, stockItems, errors, configur
 
         <section className="rounded-xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between"><div><h3 className="text-sm font-bold text-slate-900">Stok Bahan Baku</h3><p className="mt-1 text-[11px] text-slate-400">Saldo dari inventory transaction ledger</p></div><Link href="/movements" className="text-[10px] font-semibold text-blue-700">Kartu Stok</Link></div>
-          <div className="mt-5 space-y-4">
+          {!canReadInventory ? (
+            <div className="py-8 text-center text-xs text-slate-400">Anda tidak memiliki izin untuk melihat saldo stok.</div>
+          ) : inventoryFailed ? (
+            <div className="py-8 text-center text-xs text-slate-400">Data stok tidak dapat dimuat.</div>
+          ) : <div className="mt-5 space-y-4">
             {stockItems.map((item) => {
               const belowMinimum = item.quantity <= item.minimum;
               const ratio = item.minimum > 0 ? Math.min(100, item.quantity / (item.minimum * 2) * 100) : (item.quantity > 0 ? 100 : 0);
@@ -101,7 +115,7 @@ export function Dashboard({ counts, productionData, stockItems, errors, configur
               );
             })}
             {stockItems.length === 0 && <div className="py-8 text-center text-xs text-slate-400">Belum ada master bahan atau transaksi stok.</div>}
-          </div>
+          </div>}
         </section>
       </div>
     </div>

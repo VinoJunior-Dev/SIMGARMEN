@@ -12,6 +12,7 @@ Garment manufacturing ERP foundation built with Next.js, TypeScript, Supabase, T
    - `supabase/migrations/202612230002_erp_expansion.sql`
    - `supabase/migrations/202612230003_seed.sql`
    - `supabase/migrations/202612230004_security_workflows.sql`
+   - `supabase/migrations/202612230005_hidden_bug_fixes.sql`
 4. Create the first account in Supabase Authentication, then create its active company profile in the SQL editor (replace the example values):
 
 ```sql

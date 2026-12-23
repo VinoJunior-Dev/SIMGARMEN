@@ -44,7 +44,7 @@ export async function addPurchaseOrderItem(_previousState: ErpActionState, formD
 
 export async function deletePurchaseOrderItem(_previousState: ErpActionState, formData: FormData): Promise<ErpActionState> {
   try {
-    const { supabase } = await requireModuleAccess("procurement", "delete");
+    const { supabase } = await requireModuleAccess("procurement", "update");
     const itemId = z.string().uuid().parse(formData.get("item_id"));
     const orderId = z.string().uuid().parse(formData.get("purchase_order_id"));
     const { data: order, error: orderError } = await supabase

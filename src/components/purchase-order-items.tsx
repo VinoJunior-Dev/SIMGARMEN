@@ -51,9 +51,10 @@ function DeletePurchaseItem({ orderId, itemId }: { orderId: string; itemId: stri
 }
 
 export function PurchaseOrderItems({
-  orderId, status, items, materials,
+  orderId, status, items, materials, canAdd, canDelete, canReceive,
 }: {
   orderId: string; status: string; items: PurchaseItem[]; materials: Array<{ id: string; name: string }>;
+  canAdd: boolean; canDelete: boolean; canReceive: boolean;
 }) {
   const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
   return (
@@ -62,11 +63,11 @@ export function PurchaseOrderItems({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-400"><tr><th className="px-4 py-3">Bahan</th><th className="px-4 py-3">Dipesan</th><th className="px-4 py-3">Diterima</th><th className="px-4 py-3">Harga</th><th className="px-4 py-3">Subtotal</th><th className="px-4 py-3">Aksi</th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.material}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.received_quantity}</td><td className="px-4 py-3">{item.unit_price.toLocaleString("id-ID")}</td><td className="px-4 py-3">{(item.quantity * item.unit_price).toLocaleString("id-ID")}</td><td className="px-4 py-3">{status === "draft" ? <DeletePurchaseItem orderId={orderId} itemId={item.id} /> : ["approved", "ordered", "partially_received"].includes(status) ? <ReceiveItem orderId={orderId} item={item} /> : "-"}</td></tr>)}</tbody>
+          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.material}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.received_quantity}</td><td className="px-4 py-3">{item.unit_price.toLocaleString("id-ID")}</td><td className="px-4 py-3">{(item.quantity * item.unit_price).toLocaleString("id-ID")}</td><td className="px-4 py-3">{status === "draft" && canDelete ? <DeletePurchaseItem orderId={orderId} itemId={item.id} /> : canReceive && ["approved", "ordered", "partially_received"].includes(status) ? <ReceiveItem orderId={orderId} item={item} /> : "-"}</td></tr>)}</tbody>
         </table>
       </div>
       {items.length === 0 && <div className="py-8 text-center text-xs text-slate-400">Belum ada baris pembelian.</div>}
-      {status === "draft" && <AddPurchaseItem orderId={orderId} materials={materials} />}
+      {status === "draft" && canAdd && <AddPurchaseItem orderId={orderId} materials={materials} />}
     </section>
   );
 }

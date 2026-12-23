@@ -43,7 +43,14 @@ export function ErpRecordForm({ module, fields, relations, mode, id, values }: P
               className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-400"
             >
               <option value="" disabled>Pilih {field.label.toLowerCase()}</option>
-              {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
+              {field.options
+                ?.filter((option) => !(
+                  field.name === "status" &&
+                  values?.status === "pending_approval" &&
+                  ["orders", "procurement"].includes(module) &&
+                  option === "cancelled"
+                ))
+                .map((option) => <option key={option} value={option}>{option}</option>)}
               {relations[field.name]?.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
           ) : (
@@ -52,7 +59,7 @@ export function ErpRecordForm({ module, fields, relations, mode, id, values }: P
               type={field.type ?? "text"}
               required={field.required}
               min={field.type === "number" ? "0" : undefined}
-              step={field.type === "number" ? "0.01" : undefined}
+              step={field.type === "number" ? (field.integer ? "1" : "0.01") : undefined}
               defaultValue={inputValue(values?.[field.name] ?? field.defaultValue, field.type)}
               className="h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
             />

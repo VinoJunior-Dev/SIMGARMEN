@@ -2,14 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireModuleAccess } from "@/lib/erp/access";
 import { isValidReportDate, reportDefinitions } from "@/lib/erp/report-config";
 import { createPdfBytes, createXlsxBytes } from "@/lib/erp/report-export";
+import { csvCell } from "@/lib/erp/csv";
 
 export const runtime = "nodejs";
-
-function csvCell(value: unknown) {
-  let text = value === null || value === undefined ? "" : String(value);
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return `"${text.replaceAll('"', '""')}"`;
-}
 
 function createXlsx(type: string, title: string, columns: Array<{ name: string; label: string }>, records: Array<Record<string, unknown>>) {
   const output = createXlsxBytes(title, columns, records);

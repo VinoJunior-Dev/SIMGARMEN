@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/app-shell";
-import { requireModuleAccess } from "@/lib/erp/access";
+import { canAccessModule, getAuthenticatedAccess } from "@/lib/erp/access";
 import { isValidReportDate, reportDefinitions } from "@/lib/erp/report-config";
 import { redirect } from "next/navigation";
 
@@ -11,7 +11,33 @@ export default async function ReportsPage({
   searchParams: Promise<{ report?: string; start_date?: string; end_date?: string }>;
 }) {
   const params = await searchParams;
-  const selectedReport = params.report && reportDefinitions[params.report] ? params.report : "sales";
+  let access: Awaited<ReturnType<typeof getAuthenticatedAccess>>;
+  try {
+    access = await getAuthenticatedAccess();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Sesi pengguna")) redirect("/login");
+    return (
+      <AppShell>
+        <div role="alert" className="mx-auto max-w-[1500px] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          {error instanceof Error ? error.message : "Laporan tidak dapat dimuat."}
+        </div>
+      </AppShell>
+    );
+  }
+  const availableReports = Object.entries(reportDefinitions)
+    .filter(([, report]) => canAccessModule(access, report.permission, "read"));
+  if (availableReports.length === 0) {
+    return (
+      <AppShell>
+        <div className="mx-auto max-w-[1500px] rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          Akun ini tidak memiliki izin untuk melihat laporan.
+        </div>
+      </AppShell>
+    );
+  }
+  const selectedReport = availableReports.some(([key]) => key === params.report)
+    ? params.report!
+    : availableReports[0][0];
   const definition = reportDefinitions[selectedReport];
   const startDate = params.start_date ?? "";
   const endDate = params.end_date ?? "";
@@ -24,8 +50,7 @@ export default async function ReportsPage({
     errorMessage = "Tanggal mulai tidak boleh melewati tanggal akhir.";
   } else {
     try {
-      const { supabase } = await requireModuleAccess(definition.permission, "read");
-      let query = supabase
+      let query = access.supabase
         .from(definition.table)
         .select(definition.columns.map((column) => column.name).join(","));
       if (definition.dateColumn && startDate) query = query.gte(definition.dateColumn, startDate);
@@ -61,7 +86,7 @@ export default async function ReportsPage({
           <p className="mt-1 text-xs text-slate-500">Pratinjau dan ekspor data aktual sesuai hak akses akun.</p>
         </div>
         <div className="mb-4 flex flex-wrap gap-2">
-          {Object.entries(reportDefinitions).map(([key, report]) => (
+          {availableReports.map(([key, report]) => (
             <a key={key} href={`/reports?report=${key}`} aria-current={key === selectedReport ? "page" : undefined} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${key === selectedReport ? "border-[#173454] bg-[#173454] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
               {report.title}
             </a>

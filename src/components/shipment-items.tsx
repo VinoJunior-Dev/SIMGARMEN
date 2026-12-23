@@ -39,12 +39,13 @@ function RemoveShipmentItem({ shipmentId, itemId }: { shipmentId: string; itemId
 }
 
 export function ShipmentItems({
-  shipmentId, status, items, products,
+  shipmentId, status, items, products, canUpdate,
 }: {
   shipmentId: string;
   status: string;
   items: ShipmentItem[];
   products: Array<{ id: string; name: string }>;
+  canUpdate: boolean;
 }) {
   return (
     <section className="mb-5 overflow-hidden rounded-xl border border-slate-200/80 bg-white">
@@ -52,11 +53,11 @@ export function ShipmentItems({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-400"><tr><th className="px-4 py-3">Produk</th><th className="px-4 py-3">Kuantitas</th><th className="px-4 py-3">Paket</th><th className="px-4 py-3">Berat (kg)</th><th className="px-4 py-3">Catatan</th><th className="px-4 py-3">Aksi</th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.product}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.package_count}</td><td className="px-4 py-3">{item.gross_weight.toLocaleString("id-ID")}</td><td className="px-4 py-3">{item.notes || "-"}</td><td className="px-4 py-3">{status === "draft" ? <RemoveShipmentItem shipmentId={shipmentId} itemId={item.id} /> : "-"}</td></tr>)}</tbody>
+          <tbody>{items.map((item) => <tr key={item.id} className="border-t border-slate-100 text-slate-600"><td className="px-4 py-3 font-medium text-slate-800">{item.product}</td><td className="px-4 py-3">{item.quantity}</td><td className="px-4 py-3">{item.package_count}</td><td className="px-4 py-3">{item.gross_weight.toLocaleString("id-ID")}</td><td className="px-4 py-3">{item.notes || "-"}</td><td className="px-4 py-3">{status === "draft" && canUpdate ? <RemoveShipmentItem shipmentId={shipmentId} itemId={item.id} /> : "-"}</td></tr>)}</tbody>
         </table>
       </div>
       {items.length === 0 && <div className="py-8 text-center text-xs text-slate-400">Packing list masih kosong. Tambahkan produk sebelum pengiriman disiapkan.</div>}
-      {status === "draft" && <AddShipmentItem shipmentId={shipmentId} products={products} />}
+      {status === "draft" && canUpdate && <AddShipmentItem shipmentId={shipmentId} products={products} />}
     </section>
   );
 }

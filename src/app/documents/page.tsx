@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/app-shell";
 import { DocumentDownloadButton, DocumentUploadForm } from "@/components/document-tools";
-import { requireModuleAccess } from "@/lib/erp/access";
+import { canAccessModule, requireModuleAccess } from "@/lib/erp/access";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export default async function DocumentsPage() {
     if (error instanceof Error && error.message.includes("Sesi pengguna")) redirect("/login");
     throw error;
   });
+  const canCreate = canAccessModule(access, "documents", "create");
   const { data: documents, error } = await access.supabase
     .from("documents")
     .select("id,title,document_type,storage_path,version,status,created_at")
@@ -21,7 +22,7 @@ export default async function DocumentsPage() {
     <AppShell>
       <div className="mx-auto max-w-[1500px] space-y-4">
         <div><h2 className="text-xl font-bold text-slate-900">Manajemen Dokumen</h2><p className="mt-1 text-xs text-slate-500">File disimpan privat dan hanya dibagikan menggunakan signed URL sementara.</p></div>
-        <DocumentUploadForm />
+        {canCreate && <DocumentUploadForm />}
         <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
           <div className="border-b border-slate-100 p-4 text-sm font-bold text-slate-800">Arsip dokumen</div>
           <div className="overflow-x-auto">

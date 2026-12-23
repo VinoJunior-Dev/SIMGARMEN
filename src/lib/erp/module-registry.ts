@@ -3,6 +3,7 @@ export type ModuleField = {
   label: string;
   type?: "text" | "number" | "date" | "datetime-local" | "select" | "boolean";
   required?: boolean;
+  integer?: boolean;
   defaultValue?: string;
   relation?: { table: string; labelField: string };
   options?: string[];
@@ -40,9 +41,9 @@ export const erpModules: Record<string, ErpModule> = {
     fields: [
       { name: "work_order_id", label: "Work Order", type: "select", required: true, relation: relation("work_orders", "work_order_number") },
       { name: "stage_name", label: "Tahapan", type: "select", required: true, options: ["Fabric Inspection", "Spreading", "Cutting", "Numbering & Bundling", "Sewing", "Finishing", "Quality Control", "Ironing & Packing", "Finished Goods"] },
-      { name: "processed_quantity", label: "Jumlah Diproses", type: "number" },
-      { name: "completed_quantity", label: "Jumlah Selesai", type: "number" },
-      { name: "defect_quantity", label: "Jumlah Cacat", type: "number" },
+      { name: "processed_quantity", label: "Jumlah Diproses", type: "number", integer: true },
+      { name: "completed_quantity", label: "Jumlah Selesai", type: "number", integer: true },
+      { name: "defect_quantity", label: "Jumlah Cacat", type: "number", integer: true },
       { name: "responsible_id", label: "Penanggung Jawab", type: "select", relation: relation("user_profiles", "full_name") },
       status(["pending", "in_progress", "completed", "blocked"], "pending"),
       { name: "notes", label: "Catatan" },
@@ -86,7 +87,7 @@ export const erpModules: Record<string, ErpModule> = {
   },
   sizes: {
     title: "Ukuran", description: "Kelola varian ukuran produk", table: "product_sizes",
-    fields: [{ name: "code", label: "Kode Ukuran", required: true }, { name: "name", label: "Ukuran", required: true }, { name: "sort_order", label: "Urutan", type: "number" }],
+    fields: [{ name: "code", label: "Kode Ukuran", required: true }, { name: "name", label: "Ukuran", required: true },     { name: "sort_order", label: "Urutan", type: "number", integer: true }],
     searchFields: ["code", "name"],
   },
   colors: {
@@ -113,7 +114,7 @@ export const erpModules: Record<string, ErpModule> = {
       { name: "sales_order_id", label: "Pesanan Pelanggan", type: "select", relation: relation("sales_orders", "order_number") },
       { name: "product_id", label: "Produk", type: "select", required: true, relation: relation("products", "name") },
       { name: "line_name", label: "Lini Produksi" },
-      { name: "quantity", label: "Kuantitas", type: "number", required: true },
+      { name: "quantity", label: "Kuantitas", type: "number", required: true, integer: true },
       status(["planned", "in_production", "quality_control", "completed", "cancelled"], "planned"),
       { name: "planned_start", label: "Rencana Mulai", type: "datetime-local" },
       { name: "planned_end", label: "Rencana Selesai", type: "datetime-local" },
@@ -159,9 +160,9 @@ export const erpModules: Record<string, ErpModule> = {
       { name: "work_order_id", label: "Work Order", type: "select", relation: relation("work_orders", "work_order_number") },
       { name: "inspection_type", label: "Jenis Pemeriksaan", required: true },
       { name: "stage", label: "Tahap" },
-      { name: "quantity_checked", label: "Jumlah Dicek", type: "number", required: true },
-      { name: "quantity_passed", label: "Lulus", type: "number" },
-      { name: "quantity_defect", label: "Cacat", type: "number" },
+      { name: "quantity_checked", label: "Jumlah Dicek", type: "number", required: true, integer: true },
+      { name: "quantity_passed", label: "Lulus", type: "number", integer: true },
+      { name: "quantity_defect", label: "Cacat", type: "number", integer: true },
       { name: "result", label: "Hasil", type: "select", required: true, options: ["pass", "fail", "rework"] },
       { name: "notes", label: "Catatan" },
     ],

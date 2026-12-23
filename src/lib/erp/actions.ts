@@ -15,9 +15,17 @@ function getValidatedRecord(moduleName: string, formData: FormData) {
     let valueSchema: z.ZodType = field.type === "boolean"
       ? z.union([z.literal("true"), z.literal("false")]).transform((value) => value === "true")
       : field.type === "number"
-      ? field.required
-        ? z.coerce.number().finite().nonnegative()
-        : z.union([z.coerce.number().finite().nonnegative(), z.undefined()])
+      ? (() => {
+        const numberSchema = field.integer
+          ? z.coerce.number().finite().nonnegative().int(`${field.label} harus berupa bilangan bulat`)
+          : z.coerce.number().finite().nonnegative();
+        return field.required
+          ? numberSchema
+          : z.preprocess(
+            (value) => value === "" || value === undefined ? undefined : value,
+            numberSchema.optional(),
+          );
+      })()
       : field.required
         ? z.string().trim().min(1, `${field.label} wajib diisi`)
         : z.union([z.string().trim(), z.undefined()]);

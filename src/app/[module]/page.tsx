@@ -3,7 +3,8 @@ import Link from "next/link";
 import { erpModules } from "@/lib/erp/module-registry";
 import { ErpRecordForm } from "@/components/erp-record-form";
 import { ErpDeleteButton } from "@/components/erp-delete-button";
-import { requireModuleAccess } from "@/lib/erp/access";
+import { canAccessModule, requireModuleAccess } from "@/lib/erp/access";
+import { getRelationOptions } from "@/lib/erp/relation-options";
 import { JournalEntryForm } from "@/components/journal-entry-form";
 import { Plus, Search } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
@@ -36,11 +37,15 @@ export default async function ModulePage({
   const relationOptions: Record<string, Array<{ id: string; label: string }>> = {};
   let errorMessage = "";
   let canCreateJournal = false;
+  let canCreate = false;
+  let canDelete = false;
   const normalizedQuery = q.trim().toLowerCase();
   let accessContext: Awaited<ReturnType<typeof requireModuleAccess>> | undefined;
 
   try {
     accessContext = await requireModuleAccess(module, "read");
+    canCreate = canAccessModule(accessContext, module, "create");
+    canDelete = canAccessModule(accessContext, module, "delete");
     let query = accessContext.supabase
       .from(data.table)
       .select("*", { count: "exact" })
@@ -54,17 +59,7 @@ export default async function ModulePage({
       .filter((field) => field.relation)
       .map(async (field) => {
         const relation = field.relation!;
-        const { data: options, error } = await accessContext!.supabase
-          .from(relation.table)
-          .select("*")
-          .is("deleted_at", null)
-          .order(relation.labelField)
-          .limit(200);
-        if (error) throw error;
-        return [field.name, (options ?? []).map((option) => ({
-          id: String(option.id),
-          label: String(option[relation.labelField] ?? option.id),
-        }))] as const;
+        return [field.name, await getRelationOptions(accessContext!.supabase, relation.table, relation.labelField)] as const;
       });
     const [relatedOptions, { data: records, error, count }] = await Promise.all([
       Promise.all(relationRequests),
@@ -74,14 +69,7 @@ export default async function ModulePage({
     if (error) throw error;
     rows = (records as ModuleRow[] | null) ?? [];
     totalCount = count ?? rows.length;
-    if (module === "journals") {
-      try {
-        await requireModuleAccess("journals", "create");
-        canCreateJournal = true;
-      } catch (accessError) {
-        if (!(accessError instanceof Error) || !accessError.message.includes("tidak memiliki izin")) throw accessError;
-      }
-    }
+    canCreateJournal = module === "journals" && canCreate;
   } catch (error) {
     if (error instanceof Error && error.message.includes("Sesi pengguna")) redirect("/login");
     errorMessage = error instanceof Error ? error.message : "Data tidak dapat dimuat";
@@ -96,7 +84,7 @@ export default async function ModulePage({
       <div className="mx-auto max-w-[1500px]">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="text-xl font-bold text-slate-900">{data.title}</h2><p className="mt-1 text-xs text-slate-500">{data.description}</p></div>
-          {!data.readOnly && !data.noCreate && <details className="relative">
+          {!data.readOnly && !data.noCreate && canCreate && <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-[#173454] px-4 py-2.5 text-xs font-semibold text-white"><Plus size={15} />Tambah Data</summary>
             <div className="absolute right-0 z-20 mt-2 w-[min(360px,calc(100vw-32px))] rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
               <ErpRecordForm module={module} fields={data.fields} relations={relationOptions} mode="create" />
@@ -133,7 +121,7 @@ export default async function ModulePage({
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
                         {!data.immutable && <Link href={`/${module}/${String(row.id)}`} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-[10px] font-bold text-slate-500" title="Detail">ID</Link>}
-                        {data.hasDeletedAt !== false && !data.immutable && <ErpDeleteButton module={module} id={String(row.id)} />}
+                        {data.hasDeletedAt !== false && !data.immutable && canDelete && <ErpDeleteButton module={module} id={String(row.id)} />}
                       </div>
                     </td>
                   </tr>
