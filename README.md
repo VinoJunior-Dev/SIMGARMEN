@@ -7,13 +7,10 @@ Garment manufacturing ERP foundation built with Next.js, TypeScript, Supabase, T
 1. Copy `.env.example` to `.env.local`.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
    Set `SUPABASE_SERVICE_ROLE_KEY` for administrator invitations and private document storage. Keep it server-only and never expose or commit it.
-3. Apply migrations in order:
-   - `supabase/migrations/202612230001_foundation.sql`
-   - `supabase/migrations/202612230002_erp_expansion.sql`
-   - `supabase/migrations/202612230003_seed.sql`
-   - `supabase/migrations/202612230004_security_workflows.sql`
-   - `supabase/migrations/202612230005_hidden_bug_fixes.sql`
-4. Create the first account in Supabase Authentication, then create its active company profile in the SQL editor (replace the example values):
+3. For a new Supabase project, open `supabase/install.sql`, copy its full contents into the Supabase SQL Editor, and run it once. This single file contains the schema, seed data, security/workflow setup, and current database fixes.
+
+   If the database already has migrations applied, do not run the consolidated installer. Apply only migrations that have not been run, in version order, from `supabase/migrations/`. For a database that already has migrations `202612230001` through `202612230004`, apply only `202612230005_hidden_bug_fixes.sql`.
+4. Create the first account in Supabase Authentication, then create its active company profile in the SQL Editor (replace the example values):
 
 ```sql
 insert into public.user_profiles (id, company_id, full_name, role)
@@ -49,6 +46,6 @@ Open `http://localhost:3000`.
 
 ## Operational Notes
 
-- Database features are unavailable until all four migrations have been applied successfully to the connected Supabase project.
+- Database features are unavailable until `supabase/install.sql` has completed successfully, or all pending numbered migrations have been applied to the connected Supabase project.
 - Approval actions require the relevant module update permission; approval decisions require approval update permission.
 - The ERP foundations and workflows above do not yet constitute a complete production ERP. Features such as full financial statements, bulk payroll-period processing with attendance-derived calculations, carrier integration, and end-to-end operational acceptance still need implementation and testing. Journal entries created through the new workflow are balanced and immutable; pre-existing entries are not automatically reconciled or corrected.
