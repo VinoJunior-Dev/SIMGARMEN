@@ -20,7 +20,9 @@ where code = 'SGR';
 ```
 
 The profile UUID must match the Auth user's UUID. This bootstrap step is required before application login can access ERP data.
-5. Install dependencies and run the app:
+
+5. To populate the menus with linked test records, run `supabase/dummy_data.sql` in the Supabase SQL Editor after the admin profile exists. The script is safe to rerun and only inserts records marked `DUMMY`. It uses the existing Auth-backed admin for the Users and Notifications menus instead of creating a fake login account. The Documents menu receives a metadata placeholder; upload a real file in the app to test document downloads.
+6. Install dependencies and run the app:
 
 ```powershell
 npm install
